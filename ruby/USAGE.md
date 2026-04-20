@@ -110,7 +110,9 @@ Whatever your org uses. The gem only cares that strings reach `Client.new`.
 
 ---
 
-## 5. First round-trip: "does it work at all?"
+## 5. First round-trip
+
+### 5a. Smoke test with an inline LP
 
 Before wiring Quicopt into your real flow, confirm end-to-end connectivity
 with a tiny LP. Save this as `scripts/quicopt_smoke.rb` and run from the
@@ -156,6 +158,45 @@ bundle exec ruby scripts/quicopt_smoke.rb
 Expected: `status=done, result=optimal, objective=7.0`. If you see that,
 the credentials are correct, the network path works, and the gem is
 loaded. You're ready to integrate.
+
+### 5b. Submitting an LP file from disk
+
+This is the pattern you'll use in practice: your optimization code
+produces a `.lp` file, and you hand it to the production backend.
+
+```ruby
+client = QuicoptClient::Client.new(
+  ENV.fetch("QUICOPT_BASE_URL"),
+  username: ENV.fetch("QUICOPT_USERNAME"),
+  password: ENV.fetch("QUICOPT_PASSWORD"),
+)
+
+# Blocking one-shot: submit, wait for the solver, fetch the result.
+out = client.solve(File.binread("model.lp"),
+                   solver:  "quicopt",
+                   gzip:    true,
+                   timeout: 300)
+
+out["result"]["status"]          # => "optimal" | "infeasible" | ...
+out["result"]["objective"]       # => Float
+out["result"]["solution"]["x1"]  # => variable value, keyed by LP name
+```
+
+If you prefer the gem to read the file for you, use `submit_file`
+(`format:` is inferred from the extension):
+
+```ruby
+job_id = client.submit_file("model.lp", solver: "quicopt", gzip: true)
+status = client.wait_for_job(job_id, timeout: 300)
+result = client.get_result(job_id)
+```
+
+Pass `gzip: true` for anything above ~1 MB; production LPs typically
+compress ~7x.
+
+**Don't call `solve` or `wait_for_job` from inside a Rails request.**
+Production solves take seconds to minutes — you'll tie up a Puma worker
+and hit proxy timeouts. The Rails pattern is in §6.
 
 ---
 
@@ -465,58 +506,25 @@ end
 
 ## 11. Operational notes
 
-### 11a. Timeouts
+**Timeouts.** Two independent layers: `open_timeout:` / `read_timeout:`
+on `Client.new` (defaults 10s / 600s) cover a single HTTP call;
+`poll:` / `timeout:` on `wait_for_job` / `solve` (defaults 1s / 600s)
+govern the poll loop. Both raise `TimeoutError`. For production LPs set
+`timeout:` to 300–600 and poll every 2–5s.
 
-Two layers:
-
-- **`open_timeout:` and `read_timeout:`** on `Client.new` cover a single
-  HTTP call. Default 10 / 600 seconds. Raise `TimeoutError`.
-- **`poll:` / `timeout:`** on `wait_for_job` and `solve` govern the poll
-  loop itself. Default 1s poll, 600s overall. Raise `TimeoutError` if
-  the job hasn't finished by then.
-
-For production LPs: expect wall times in the tens-of-seconds to
-single-minutes range. Set `timeout:` generously (300–600) and poll at
-2–5s.
-
-### 11b. Thread safety
-
-`Client` is immutable. The gem opens a fresh TCP+TLS connection per
-call and doesn't touch shared state, so one process-wide `QUICOPT`
-constant is safe across Puma/Unicorn threads and Sidekiq workers.
-
-### 11c. Retries
-
-The gem does not retry automatically. If you want retry-on-5xx or
-retry-on-timeout, layer it above. For background jobs, ActiveJob's
+**Retries.** The gem does not retry. For background jobs, ActiveJob's
 `retry_on` handles this well (see §6b).
 
-### 11d. Payload size & gzip
+**Payload size.** The server accepts bodies up to 100 MB. Gzip anything
+above ~1 MB (`gzip: true`); production LPs of ~20 MB typically compress
+to ~3 MB.
 
-The server accepts bodies up to 100 MB by default. Anything above ~1 MB
-is worth gzipping (`gzip: true`) — realistic production LPs of ~20 MB
-compress to ~3 MB.
-
-### 11e. Logging
-
-The gem itself writes nothing to stdout/logger. The request URL + status
-are not logged anywhere inside the gem — if you want audit logging,
-wrap the `QUICOPT.*` calls in your app.
-
-**A note on what to log.** `HTTPError#body` and `status_object["error"]`
-are verbatim strings from the server; the gem does not redact them.
-Prefer structured logging of the HTTP status plus a generic message
-over dumping the full body, especially if your logs flow to third-party
-systems. Similarly, `result["solution"]` and
-`status_object["solver_log_tail"]` can be large and carry your
-application's internal variable names — treat them as application data,
-not as something to emit into arbitrary log drains.
-
-### 11f. Connection pooling
-
-Not used. `Net::HTTP.start` → one request → close. This keeps the code
-simple and avoids stale-connection failure modes; performance is
-immaterial since solve times dwarf connection overhead.
+**Logging.** The gem writes nothing to stdout/logger. If you pipe
+exceptions into third-party log drains, note that `HTTPError#body`,
+`status_object["error"]`, `status_object["solver_log_tail"]`, and
+`result["solution"]` are verbatim server/solver output carrying your
+application's variable names — treat them as application data, not
+generic log payload.
 
 ---
 
@@ -543,39 +551,24 @@ side.
 ## 13. Versioning
 
 The client contract is versioned independently of the gem. Breaking
-changes to the API surface bump the contract major version (currently
-**1**) in lockstep with a major version of the gem. Additive changes
-(new options, new status codes) happen within minor releases and don't
-require your code to change.
-
-Pin to a commit or tag (`ref:` in your Gemfile) if you need strict
-reproducibility.
+changes bump the contract major (currently **1**) in lockstep with a
+gem major; additive changes (new options, new status codes) happen
+within minors. Pin a specific `ref:` in your Gemfile if you need
+strict reproducibility.
 
 ---
 
 ## 14. FAQ
 
-**Q. Can I submit multiple jobs concurrently?**
-Yes. Each `submit_job` returns immediately with a `job_id`; the server
-runs them on its own schedule. The client is thread-safe, so fan-out
-from multiple workers works without coordination.
+**Is there a test endpoint?** Use `solver: "highs"` against the
+production URL with small LPs. It runs a generic HiGHS backend and
+rejects production-only tunables cleanly (400).
 
-**Q. Is there a free-tier / test endpoint?**
-Use `solver: "highs"` against the production URL with small LPs. It
-runs the generic HiGHS backend and rejects production-only tunables
-cleanly (400), making it ideal for smoke tests.
+**Can I cancel a running job?** Not currently. `delete_job` removes
+the record after completion but doesn't interrupt an in-flight solve.
 
-**Q. Can I cancel a running job?**
-Not currently. `delete_job` removes the record after completion but
-doesn't interrupt an in-flight solve.
-
-**Q. Does the server retain my LP files?**
-Yes, until you call `delete_job` on them. Talk to the operator about
-retention policy and ToS if you have compliance constraints.
-
-**Q. Is there a webhook / push model?**
-No; the current design is poll-based. See §6b for the standard
-polling-from-a-background-job pattern.
+**Is there a webhook / push model?** No; the design is poll-based.
+See §6b for the standard polling-from-a-background-job pattern.
 
 ---
 
@@ -585,11 +578,7 @@ polling-from-a-background-job pattern.
 - Bug reports → `https://github.com/timbode/QuicoptClients/issues`.
 - Contract clarifications → [`../CONTRACT.md`](../CONTRACT.md).
 
-When reporting an issue, include:
-
-1. The `job_id` (from `submit_job` or `out["job_id"]`).
-2. The full exception class, message, and — for `HTTPError` — the
-   `.status` and `.body`.
-3. The options you passed to `submit_job` / `solve` (format, solver,
-   tunables, gzip).
-4. Ruby version and gem version (`QuicoptClient::VERSION`).
+When reporting a bug, include the `job_id`, the exception class and
+message (for `HTTPError` add `.status` and `.body`), the options you
+passed to `submit_job` / `solve`, and `ruby -v` plus
+`QuicoptClient::VERSION`.
