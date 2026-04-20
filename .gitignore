@@ -1,0 +1,21 @@
+# Julia
+Manifest.toml
+.julia/
+*.cov
+
+# Ruby / Bundler
+ruby/Gemfile.lock
+ruby/vendor/
+ruby/.bundle/
+ruby/pkg/
+ruby/*.gem
+
+# Jupyter
+**/.ipynb_checkpoints/
+
+# OS / editor
+.DS_Store
+*.swp
+*~
+.idea/
+.vscode/

@@ -1,0 +1,43 @@
+Quicopt Client Libraries — Source-Available Licence
+
+Copyright (c) 2026 Forschungszentrum Jülich GmbH. All rights reserved.
+
+1. Scope
+   This repository ("the Software") contains client libraries that
+   communicate with the Quicopt optimization service. It is published
+   source-available for the purpose of allowing authorised users of that
+   service to install, inspect, and run it against the service.
+
+2. Permitted use
+   You may:
+     (a) download and install the Software on systems you control;
+     (b) run the Software to interact with a Quicopt service instance you
+         are authorised to use;
+     (c) retain verbatim internal copies for backup and deployment.
+
+3. Reserved rights
+   All rights not expressly granted in Section 2 are reserved by the
+   copyright holder. In particular, without prior written permission from
+   the copyright holder you may not:
+     (a) redistribute the Software, in source or compiled form, to any
+         third party;
+     (b) publish, host, sublicense, sell, rent, or lease the Software;
+     (c) modify, translate, or create derivative works of the Software;
+     (d) use the Software, in whole or in part, to build or operate a
+         competing optimization service;
+     (e) remove or alter any copyright or attribution notice in the
+         Software.
+
+4. No warranty
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+   EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+   MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND
+   NON-INFRINGEMENT. To the extent permitted by applicable law, the
+   copyright holder shall not be liable for any claim, damages, or other
+   liability arising from the use of the Software.
+
+5. Governing law
+   This licence shall be governed by the laws of the Federal Republic
+   of Germany.
+
+For any use beyond Section 2, contact the copyright holder.
