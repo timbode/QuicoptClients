@@ -12,10 +12,11 @@ monorepo.
 
 Requires Ruby **3.1+**.
 
-> **For a detailed walk-through — credentials, first call, Rails
-> integration, options, error handling, operational notes,
-> troubleshooting — see [`USAGE.md`](USAGE.md).** This README is a quick
-> reference for developers already familiar with the stack.
+> **For the walk-through — credentials, first call, Rails integration —
+> see [`USAGE.md`](USAGE.md). For the full API surface, options, error
+> classes, operational notes, troubleshooting, and FAQ, see
+> [`REFERENCE.md`](REFERENCE.md).** This README is a quick reference
+> for developers already familiar with the stack.
 
 ## Install
 

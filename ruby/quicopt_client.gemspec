@@ -23,9 +23,13 @@ Gem::Specification.new do |spec|
     "lib/**/*.rb",
     "README.md",
     "USAGE.md",
-    "CONTRACT.md",
+    "REFERENCE.md",
   ]
   spec.require_paths = ["lib"]
+
+  # base64 was removed from Ruby's default gems in 3.4; declare it explicitly
+  # so the gem loads on Ruby >= 3.4 (it's still bundled, just not auto-required).
+  spec.add_dependency "base64", "~> 0.2"
 
   spec.add_development_dependency "minitest", "~> 5.20"
   spec.add_development_dependency "rake",     "~> 13.0"
