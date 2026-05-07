@@ -13,18 +13,17 @@ Gem::Specification.new do |spec|
                      "language-agnostic client contract shared with the Julia " \
                      "client in the same monorepo."
   spec.homepage    = "https://github.com/timbode/QuicoptClients"
-  spec.license     = "LicenseRef-FZJ-SourceAvailable"
 
   spec.required_ruby_version = ">= 3.1"
 
   spec.metadata["source_code_uri"] = spec.homepage
   spec.metadata["documentation_uri"] = "#{spec.homepage}/blob/main/ruby/README.md"
-  spec.metadata["allowed_push_host"] = "none"
 
   spec.files = Dir[
     "lib/**/*.rb",
     "README.md",
     "USAGE.md",
+    "CONTRACT.md",
   ]
   spec.require_paths = ["lib"]
 

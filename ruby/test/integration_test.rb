@@ -71,6 +71,18 @@ class IntegrationTest < Minitest::Test
     client.delete_job(out["job_id"])
   end
 
+  def test_round_trip_tiny_textproto_with_highs
+    out = client.solve(File.binread(File.join(FIXTURES, "tiny.textproto")),
+                       format: "textproto", solver: "highs",
+                       poll: 0.5, timeout: 60)
+    assert_equal "done",    out["status"]["status"]
+    assert_equal "optimal", out["result"]["status"]
+    assert_in_delta 3.0, out["result"]["objective"], 1e-6
+    assert_in_delta 3.0, out["result"]["solution"]["x"], 1e-6
+    assert_in_delta 0.0, out["result"]["solution"]["y"], 1e-6
+    client.delete_job(out["job_id"])
+  end
+
   private
 
   def client

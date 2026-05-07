@@ -11,6 +11,8 @@ sub-package per language, all implementing the same API surface defined in
 | Julia        | `julia/`  | Working | see [`julia/README.md`](julia/README.md)                                                                        |
 | Ruby / Rails | `ruby/`   | Working | see [`ruby/README.md`](ruby/README.md); full usage guide at [`ruby/USAGE.md`](ruby/USAGE.md)                    |
 
+Repository: <https://github.com/timbode/QuicoptClients>.
+
 ## Why a single repo?
 
 Cross-language consistency is the point. Every language-specific client
@@ -38,6 +40,5 @@ contract and every implementation together.
 
 ## License
 
-Source-available under the terms in [`LICENSE`](LICENSE). Redistribution,
-modification, and derivative works require prior written permission from
-the copyright holder (Forschungszentrum Jülich GmbH).
+Not yet chosen. **All rights reserved** until the Quicopt team decides
+on a license for the public release. Do not redistribute.

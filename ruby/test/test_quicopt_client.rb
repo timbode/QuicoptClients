@@ -125,6 +125,19 @@ class TestQuicoptClient < Minitest::Test
     end
   end
 
+  def test_submit_file_infers_textproto_format
+    c = client
+    Tempfile.create(["problem", ".textproto"]) do |f|
+      f.binmode
+      f.write("variables { name: \"x\" domain: 0 domain: 1 }\n")
+      f.close
+      stub_request(:post, "#{BASE_URL}/v1/jobs")
+        .with(query: { "format" => "textproto", "solver" => "highs" })
+        .to_return(status: 202, body: '{"job_id":"JID","status":"queued"}')
+      c.submit_file(f.path)
+    end
+  end
+
   def test_submit_file_raises_when_format_cannot_be_inferred
     c = client
     Tempfile.create(["problem", ""]) do |f|

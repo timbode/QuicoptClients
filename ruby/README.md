@@ -1,8 +1,9 @@
 # QuicoptClient — Ruby / Rails client
 
-Ruby client for the Quicopt optimization service. Submit an LP, poll for
-completion, fetch the solution. No runtime dependencies outside the Ruby
-standard library — drops into both Rails and plain `irb`.
+Ruby client for the Quicopt optimization service. Submit an LP or a CP-SAT
+`CpModelProto` textproto, poll for completion, fetch the solution. No runtime
+dependencies outside the Ruby standard library — drops into both Rails and
+plain `irb`.
 
 Mirrors the language-agnostic contract at
 [`../CONTRACT.md`](../CONTRACT.md). Method names, option keys,
@@ -19,7 +20,7 @@ Requires Ruby **3.1+**.
 ## Install
 
 ```ruby
-# Gemfile — from the public repo
+# Gemfile
 gem "quicopt_client",
     git:  "https://github.com/timbode/QuicoptClients",
     glob: "ruby/*.gemspec"
@@ -45,6 +46,12 @@ client = QuicoptClient::Client.new(
 
 # Production backend (gzip the body for large LPs).
 out = client.solve(File.binread("model.lp"), solver: "quicopt", gzip: true)
+
+# Same problem submitted as a CP-SAT textproto. `submit_file` infers
+# `format: "textproto"` from the .textproto extension; with raw bytes you
+# pass it explicitly:
+out = client.solve(File.binread("model.textproto"),
+                   format: "textproto", solver: "quicopt", gzip: true)
 
 out["job_id"]                    # => "b2f7…"
 out["status"]["status"]          # => "done"
@@ -96,7 +103,7 @@ come straight from `JSON.parse`.
 
 | Option                                                     | Type    | Default   | Notes                                                                     |
 | ---------------------------------------------------------- | ------- | --------- | ------------------------------------------------------------------------- |
-| `format:`                                                  | String  | `"lp"`    | Problem format tag.                                                       |
+| `format:`                                                  | String  | `"lp"`    | `"lp"` or `"textproto"` (CP-SAT `CpModelProto` in protobuf textual form). |
 | `solver:`                                                  | String  | `"highs"` | `"quicopt"` or `"highs"`.                                                 |
 | `config_version:`                                          | Integer | `1`       | Config schema version.                                                    |
 | `gzip:`                                                    | Boolean | `false`   | Client-side body compression. Recommended for large LPs.                  |
@@ -160,4 +167,5 @@ bundle exec rake test
 
 ## License
 
-See [`LICENSE`](../LICENSE) at the repository root.
+Not yet chosen. **All rights reserved** until the Quicopt team decides
+on a license for the public release. Do not redistribute.

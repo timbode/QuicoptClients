@@ -575,7 +575,8 @@ See §6b for the standard polling-from-a-background-job pattern.
 ## 15. Getting help
 
 - Integration questions → the Quicopt team directly.
-- Bug reports → `https://github.com/timbode/QuicoptClients/issues`.
+- Bug reports → `https://github.com/timbode/QuicoptClients/issues`
+  (once the public repo is live).
 - Contract clarifications → [`../CONTRACT.md`](../CONTRACT.md).
 
 When reporting a bug, include the `job_id`, the exception class and

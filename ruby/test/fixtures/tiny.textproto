@@ -1,0 +1,40 @@
+name: "tiny"
+variables {
+  name: "x"
+  domain: 0
+  domain: 4
+}
+variables {
+  name: "y"
+  domain: 0
+  domain: 4
+}
+constraints {
+  name: "c1"
+  linear {
+    vars: 0
+    vars: 1
+    coeffs: 1
+    coeffs: 1
+    domain: 3
+    domain: 9223372036854775807
+  }
+}
+constraints {
+  name: "c2"
+  linear {
+    vars: 0
+    vars: 1
+    coeffs: 1
+    coeffs: 1
+    domain: -9223372036854775808
+    domain: 5
+  }
+}
+objective {
+  vars: 0
+  vars: 1
+  scaling_factor: 1.0
+  coeffs: 1
+  coeffs: 2
+}

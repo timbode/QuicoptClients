@@ -108,4 +108,5 @@ to also exercise the production backend with a realistic LP.
 
 ## License
 
-See [`LICENSE`](../LICENSE) at the repository root.
+Not yet chosen. **All rights reserved** until the Quicopt team decides
+on a license for the public release. Do not redistribute.

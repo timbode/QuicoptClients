@@ -39,7 +39,8 @@ include the HTTP status and response body.
 
 - `submit_job` accepts raw bytes or an in-memory string (problem contents).
 - `submit_file` reads a path and infers `format` from the file extension when
-  not explicitly supplied (`.lp` → `"lp"`).
+  not explicitly supplied (`.lp` → `"lp"`, `.textproto` → `"textproto"`,
+  `.binpb` → `"binpb"` once that path is wired up server-side).
 
 ## 3. Blocking / convenience
 
@@ -63,7 +64,7 @@ keys (all optional unless noted):
 
 | Option               | Type    | Default  | Notes                                    |
 |----------------------|---------|----------|------------------------------------------|
-| `format`             | string  | `"lp"`   | Problem format tag                       |
+| `format`             | string  | `"lp"`   | Problem format tag — currently `"lp"` or `"textproto"` (CP-SAT `CpModelProto` in protobuf textual form). |
 | `solver`             | string  | `"highs"`| Backend tag; currently `"quicopt"` (the production backend) or `"highs"` (generic LP testbed). Default is language-idiomatic and exists for backward compatibility — customers solving production LPs pass `"quicopt"` explicitly. Note that the tag `"quicopt"` shares its spelling with the brand name of the service; if additional first-party production-class backends are added later, the tag may need to be disambiguated. |
 | `config_version`     | int     | `1`      | Config schema version                    |
 | `time_limit_seconds` | float   | —        | HiGHS-only tunable; server rejects when `solver != "highs"`. |
