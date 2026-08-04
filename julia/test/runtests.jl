@@ -84,6 +84,57 @@ try
             end
         end
 
+        @testset "certify forwards as a query parameter" begin
+            MockServer.reset!()
+            c = Client(base; token = "t")
+            submit_job(c, "x"; solver = "quicopt", certify = true)
+            req = MockServer.last_request()
+            @test occursin("certify=true", req.target)
+            @test occursin("solver=quicopt", req.target)
+
+            MockServer.reset!()
+            submit_job(c, "x"; solver = "quicopt", certify = false)
+            @test occursin("certify=false", MockServer.last_request().target)
+        end
+
+        @testset "submit_file infers binpb from the extension" begin
+            MockServer.reset!()
+            c = Client(base; token = "t")
+            path = tempname() * ".binpb"
+            write(path, UInt8[0x12, 0x1d, 0x0a, 0x17])
+            try
+                submit_file(c, path; solver = "quicopt")
+                @test occursin("format=binpb", MockServer.last_request().target)
+            finally
+                rm(path; force = true)
+            end
+        end
+
+        @testset "binary bodies survive the round trip byte for byte" begin
+            # A binpb body is not text. Any UTF-8 round trip inside the client
+            # would corrupt it, and 0x00/0xff/0x80 are exactly the bytes that
+            # would show it.
+            MockServer.reset!()
+            c = Client(base; token = "t")
+            payload = UInt8[0x12, 0x00, 0xff, 0x80, 0x7f, 0x0a, 0xc3, 0x28]
+            submit_job(c, payload; format = "binpb", solver = "quicopt")
+            @test MockServer.last_request().body == payload
+        end
+
+        @testset "certificate passes through on the result" begin
+            MockServer.reset!()
+            MockServer.STATE[:result] = """
+                {"status":"optimal","objective":42.0,"solution":{"x":1.0},
+                 "solver_data":{"certificate":{"certified":true,"improved":false,
+                                               "seconds":1.25}}}"""
+            c = Client(base; token = "t")
+            r = solve(c, "x"; solver = "quicopt", certify = true)
+            cert = r.result.solver_data.certificate
+            @test cert.certified === true
+            @test cert.improved === false
+            @test cert.seconds == 1.25
+        end
+
         @testset "non-2xx raises with status and body" begin
             MockServer.reset!()
             MockServer.STATE[:submit] = (400, "bad solver")

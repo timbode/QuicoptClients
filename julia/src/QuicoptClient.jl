@@ -53,11 +53,19 @@ _to_bytes(x::AbstractString)        = Vector{UInt8}(codeunits(String(x)))
     submit_job(client, problem; format="lp", solver="highs", gzip=false, config...)
 
 Submit a problem and return the assigned `job_id::String`. `problem` may be a
-`String` (the literal problem text, not a path) or a `Vector{UInt8}`.
+`String` (the literal problem text, not a path) or a `Vector{UInt8}`. Pass bytes
+for binary formats such as `format="binpb"`.
 
 `solver` selects the backend; current values are `"quicopt"` (the production
 backend) and `"highs"` (generic LP testbed). The default is `"highs"` for
 backward compatibility — pass `solver="quicopt"` explicitly for production LPs.
+
+`format` is `"lp"`, `"textproto"`, or `"binpb"`. Prefer `"binpb"` where it is
+available: it is roughly 2.4× smaller on the wire than `"textproto"` and much
+cheaper for the server to read.
+
+`certify=true` (production backend only) selects the certified solve mode —
+see [`solve`](@ref) for what it costs and what it changes.
 
 Additional config fields (`time_limit_seconds`, `threads`, `mip_gap`, `presolve`,
 `config_version`) are forwarded as query parameters. Tunables other than
@@ -158,6 +166,28 @@ One-shot: submit → wait → fetch result. Throws if the job status is `failed`
 Returns `(job_id = …, status = …, result = …)`.
 
 See `submit_job` for the solver list and the per-solver option rule.
+
+# Certified solves
+
+`certify=true` asks the production backend to establish whether the solution it
+returns is *optimal*, and to return a better one instead if it finds it.
+`result.solver_data.certificate` then carries `certified`, `improved`, and
+`seconds`.
+
+```julia
+r = solve(client, bytes; format = "binpb", solver = "quicopt",
+          certify = true, timeout = 1800.0)
+cert = r.result.solver_data.certificate
+cert.certified   # solution is proven optimal for the submitted problem
+cert.improved    # a better solution than the fast mode's was returned
+```
+
+Two things to design around. Certified solves are **slower**, with a wide
+spread — the default `timeout=600.0` can expire while the server is still
+working, so raise it explicitly. And `certify=true` **may change the answer**:
+when a better solution is found, `objective` and `solution` are that one. Branch
+on `certified` rather than on the certificate being present, since it is also
+returned with `certified=false` when no proof could be obtained.
 """
 function solve(c::Client, problem;
                format::AbstractString = "lp",

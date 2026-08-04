@@ -138,6 +138,59 @@ class TestQuicoptClient < Minitest::Test
     end
   end
 
+  def test_submit_file_infers_binpb_format
+    c = client
+    Tempfile.create(["problem", ".binpb"]) do |f|
+      f.binmode
+      f.write("\x12\x1d\x0a\x17".b)
+      f.close
+      stub_request(:post, "#{BASE_URL}/v1/jobs")
+        .with(query: { "format" => "binpb", "solver" => "quicopt" })
+        .to_return(status: 202, body: '{"job_id":"JID","status":"queued"}')
+      c.submit_file(f.path, solver: "quicopt")
+    end
+  end
+
+  def test_submit_job_forwards_certify
+    c = client
+    stub = stub_request(:post, "#{BASE_URL}/v1/jobs")
+           .with(query: { "format" => "binpb", "solver" => "quicopt",
+                          "certify" => "true" })
+           .to_return(status: 202, body: '{"job_id":"JID","status":"queued"}')
+    c.submit_job("x", format: "binpb", solver: "quicopt", certify: true)
+    assert_requested(stub)
+  end
+
+  def test_binary_body_survives_round_trip
+    # A binpb body is not text. Any UTF-8 round trip inside the client would
+    # corrupt it, and these are exactly the bytes that would show it.
+    c = client
+    payload = "\x12\x00\xff\x80\x7f\x0a\xc3\x28".b
+    stub = stub_request(:post, "#{BASE_URL}/v1/jobs")
+           .with(query: { "format" => "binpb", "solver" => "quicopt" },
+                 body: payload)
+           .to_return(status: 202, body: '{"job_id":"JID","status":"queued"}')
+    c.submit_job(payload, format: "binpb", solver: "quicopt")
+    assert_requested(stub)
+  end
+
+  def test_certificate_passes_through_on_result
+    c = client
+    body = {
+      "status" => "optimal", "objective" => 42.0, "solution" => { "x" => 1.0 },
+      "solver_data" => {
+        "certificate" => { "certified" => true, "improved" => false,
+                           "seconds" => 1.25 },
+      },
+    }.to_json
+    stub_request(:get, "#{BASE_URL}/v1/jobs/JID/result")
+      .to_return(status: 200, body: body)
+    cert = c.get_result("JID")["solver_data"]["certificate"]
+    assert_equal true, cert["certified"]
+    assert_equal false, cert["improved"]
+    assert_in_delta 1.25, cert["seconds"]
+  end
+
   def test_submit_file_raises_when_format_cannot_be_inferred
     c = client
     Tempfile.create(["problem", ""]) do |f|

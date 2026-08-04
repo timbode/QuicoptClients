@@ -35,8 +35,9 @@ query parameter.
 
 | Option               | Type    | Default   | Notes                                                                                  |
 | -------------------- | ------- | --------- | -------------------------------------------------------------------------------------- |
-| `format:`            | String  | `"lp"`    | `"textproto"` (CP-SAT `CpModelProto`, the new standard) or `"lp"` (legacy).            |
-| `solver:`            | String  | `"highs"` | `"quicopt"` (production; accepts both formats) or `"highs"` (LP testbed; LP only).     |
+| `format:`            | String  | `"lp"`    | `"binpb"` (CP-SAT `CpModelProto`, binary — preferred), `"textproto"` (the same message as text), or `"lp"` (legacy). |
+| `solver:`            | String  | `"highs"` | `"quicopt"` (production; accepts all three formats) or `"highs"` (LP testbed; LP only). |
+| `certify:`           | Boolean | `false`   | **`binpb` + `solver: "quicopt"` only.** Also establish optimality; may return a better solution. See §1c. |
 | `config_version:`    | Integer | `1`       | Config schema version.                                                                 |
 | `gzip:`              | Boolean | `false`   | Client-side gzip of the body. Recommended for problems above ~1 MB.                    |
 | `time_limit_seconds:`| Float   | —         | **HiGHS only.** The server returns 400 if sent with `solver: "quicopt"`.               |
@@ -89,6 +90,34 @@ point exists".
   "result" => { …result_object… },
 }
 ```
+
+### 1c. The certificate (`certify: true` only)
+
+Jobs submitted with `certify: true` carry an extra key on the result.
+It is absent for default-mode jobs, so read it defensively:
+
+```ruby
+result["solver_data"]["certificate"]
+# => {
+#      "certified" => true,   # the returned solution is proven optimal
+#      "improved"  => false,  # a better solution was found and returned
+#      "seconds"   => 1.25,   # wall time spent on the proof
+#    }
+```
+
+Two consequences for callers:
+
+- **`improved => true` means the answer changed.** `objective` and
+  `solution` are then the better solution, not what the default mode
+  would have returned. Code that compares runs across modes should
+  read the certificate rather than assume the two agree.
+- **Branch on `certified`, never on the key being present.** The
+  certificate also comes back with `certified => false` — solution
+  intact — when no proof could be obtained. `false` does not mean the
+  solution is suboptimal; it means nothing here asserts that it isn't.
+
+The server may add further diagnostic keys. Ignore ones you don't
+recognize rather than failing on them.
 
 ---
 

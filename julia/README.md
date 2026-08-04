@@ -69,7 +69,8 @@ Current recognized options:
 
 | Key                  | Type    | Default   | Notes                                                                                |
 | -------------------- | ------- | --------- | ------------------------------------------------------------------------------------ |
-| `format`             | String  | `"lp"`    | Problem format tag.                                                                  |
+| `format`             | String  | `"lp"`    | `"binpb"` (CP-SAT `CpModelProto`, binary — preferred), `"textproto"`, or `"lp"`.     |
+| `certify`            | Bool    | `false`   | `binpb` + `solver="quicopt"` only. Also establish optimality; may return a better solution. |
 | `solver`             | String  | `"highs"` | `"quicopt"` (production) or `"highs"` (generic LP testbed).                          |
 | `config_version`     | Int     | `1`       | Config schema version.                                                               |
 | `gzip`               | Bool    | `false`   | Client-side body compression. Recommended for LPs larger than ~1 MB.                 |

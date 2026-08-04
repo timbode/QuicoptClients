@@ -30,6 +30,15 @@ module QuicoptClient
       @read_timeout = read_timeout
     end
 
+    # Submit a problem and return its job id.
+    #
+    # +format+ is "lp", "textproto", or "binpb". Prefer "binpb" where available:
+    # it is roughly 2.4x smaller on the wire than "textproto" and much cheaper
+    # for the server to read. Binary bodies are safe — the problem is written
+    # through as bytes and never re-encoded.
+    #
+    # +certify: true+ (production backend only) selects the certified solve
+    # mode; see #solve.
     def submit_job(problem, format: "lp", solver: "highs", gzip: false, **opts)
       body = String(problem).b
       headers = { "Content-Type" => "application/octet-stream" }
@@ -86,6 +95,24 @@ module QuicoptClient
       end
     end
 
+    # Submit, wait, and fetch the result in one call.
+    #
+    # Passing <tt>certify: true</tt> asks the production backend to establish
+    # whether the solution it returns is optimal, and to return a better one
+    # instead if it finds one. The result then carries a "certificate" with
+    # "certified", "improved", and "seconds".
+    #
+    #   r = client.solve(bytes, format: "binpb", solver: "quicopt",
+    #                    certify: true, timeout: 1800.0)
+    #   r["result"]["solver_data"]["certificate"]["certified"]
+    #
+    # Two things to design around. Certified solves are slower, with a wide
+    # spread, so the default 600 s +timeout+ can expire while the server is
+    # still working — raise it explicitly. And <tt>certify: true</tt> may change
+    # the answer: when a better solution is found, "objective" and "solution"
+    # are that one. Branch on "certified" rather than on the certificate being
+    # present, since it is also returned with <tt>certified => false</tt> when
+    # no proof could be obtained.
     def solve(problem, poll: 1.0, timeout: 600.0, **opts)
       job_id = submit_job(problem, **opts)
       status = wait_for_job(job_id, poll: poll, timeout: timeout)

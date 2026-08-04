@@ -104,7 +104,8 @@ come straight from `JSON.parse`.
 
 | Option                                                     | Type    | Default   | Notes                                                                     |
 | ---------------------------------------------------------- | ------- | --------- | ------------------------------------------------------------------------- |
-| `format:`                                                  | String  | `"lp"`    | `"lp"` or `"textproto"` (CP-SAT `CpModelProto` in protobuf textual form). |
+| `format:`                                                  | String  | `"lp"`    | `"binpb"` (CP-SAT `CpModelProto`, binary — preferred), `"textproto"`, or `"lp"`. |
+| `certify:`                                                 | Boolean | `false`   | `binpb` + `solver: "quicopt"` only. Also establish optimality; may return a better solution. |
 | `solver:`                                                  | String  | `"highs"` | `"quicopt"` or `"highs"`.                                                 |
 | `config_version:`                                          | Integer | `1`       | Config schema version.                                                    |
 | `gzip:`                                                    | Boolean | `false`   | Client-side body compression. Recommended for large LPs.                  |

@@ -38,13 +38,17 @@ Drops into both Rails and plain Ruby.
    - a base URL (for example `https://quicoptapi.pgi.fz-juelich.de`),
    - a username (typically `quicopt`),
    - a password.
-3. **A problem your application can produce.** Two formats are
+3. **A problem your application can produce.** Three formats are
    accepted:
-   - **`textproto`** (the new standard) — a CP-SAT `CpModelProto` in
-     protobuf textual form, e.g. from
-     `text_format.MessageToString(model.Proto())` (Python OR-Tools)
-     or your stack's equivalent. If you already build CP-SAT models,
-     this is the natural output.
+   - **`binpb`** (preferred) — a CP-SAT `CpModelProto` in protobuf
+     **binary** form. In `or-tools-ruby`,
+     `model.export_to_file("model.binpb")` writes it; any filename not
+     ending in `.txt` or `.textproto` selects binary. About 2.4×
+     smaller on the wire than textproto and much cheaper for the
+     server to read, so prefer it wherever you can emit it.
+   - **`textproto`** — the same message in protobuf textual form, e.g.
+     from `model.to_s` (`or-tools-ruby`) or
+     `text_format.MessageToString(model.Proto())` (Python OR-Tools).
    - **`lp`** (legacy) — standard LP format. Use this for one-shot
      LPs, hand-written test cases, or piping output from an MP solver
      (GLOP/CBC/SCIP, Pulp, JuMP, …).
@@ -111,10 +115,11 @@ the same way you would for any other service.
 
 ## 5. First round-trip
 
-### 5a. Submitting a textproto (production path)
+### 5a. Submitting a model (production path)
 
-The canonical production call: hand a CP-SAT textproto to the
-`quicopt` backend.
+The canonical production call: hand a CP-SAT `CpModelProto` to the
+`quicopt` backend. Binary (`binpb`) is preferred; `textproto` works
+identically, just larger.
 
 ```ruby
 require "quicopt_client"
@@ -126,8 +131,8 @@ client = QuicoptClient::Client.new(
 )
 
 # Blocking one-shot: submit, wait for the solver, fetch the result.
-out = client.solve(File.binread("model.textproto"),
-                   format:  "textproto",
+out = client.solve(File.binread("model.binpb"),
+                   format:  "binpb",
                    solver:  "quicopt",
                    gzip:    true,
                    timeout: 600)
@@ -137,11 +142,14 @@ out["result"]["objective"]       # => Float
 out["result"]["solution"]["x1"]  # => variable value, keyed by name
 ```
 
+Read the file with `File.binread`, not `File.read` — `binpb` is
+binary, and reading it as text will corrupt it.
+
 If you'd rather have the gem read the file and infer `format:` from
 the extension, use `submit_file`:
 
 ```ruby
-job_id = client.submit_file("model.textproto", solver: "quicopt", gzip: true)
+job_id = client.submit_file("model.binpb", solver: "quicopt", gzip: true)
 status = client.wait_for_job(job_id, timeout: 600)
 result = client.get_result(job_id)
 ```
@@ -153,7 +161,34 @@ problems typically compress ~7×.
 Production solves take seconds to minutes — you'll tie up a Puma
 worker and hit proxy timeouts. The Rails pattern is in §6.
 
-### 5b. Quick connectivity check (LP via HiGHS)
+### 5b. Asking for a proof (`certify: true`)
+
+By default `solve` returns as soon as there's an answer. Pass
+`certify: true` and the server additionally establishes whether that
+answer is **optimal**, and returns a better one instead if it finds
+one.
+
+```ruby
+out = client.solve(File.binread("model.binpb"),
+                   format:  "binpb",
+                   solver:  "quicopt",
+                   certify: true,
+                   gzip:    true,
+                   timeout: 1800)
+
+cert = out["result"]["solver_data"]["certificate"]
+cert["certified"]   # => true — proven optimal
+cert["improved"]    # => true if this beat the default mode's answer
+cert["seconds"]     # => wall time spent on the proof
+```
+
+Certification usually finishes in seconds. The longer `timeout:` is
+headroom for the occasional hard instance, not an expectation.
+
+`certify:` requires `format: "binpb"` — the server returns 400 if you
+pass it with `textproto` or `lp`.
+
+### 5c. Quick connectivity check (LP via HiGHS)
 
 Before integrating, confirm credentials and network with a tiny LP
 against the HiGHS backend. It avoids needing a real CP-SAT model and
